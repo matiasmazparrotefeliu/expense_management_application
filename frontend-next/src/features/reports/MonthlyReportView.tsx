@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getMonthlySummary, saveBudgetLimit, deleteBudgetLimit } from '@/api/budgetApi';
 import { getActivePeriods } from '@/api/operationsApi';
@@ -26,6 +26,7 @@ import { ROUTES } from '@/utils/constants';
 export default function MonthlyReportView() {
   const router = useRouter();
   const { accounts, loading: loadingData, selectedAccountId, selectAccount } = useData();
+  const selectedAccount = accounts.find((a) => a.id === selectedAccountId) ?? null;
 
   const [period, setPeriod] = useState(() => {
     const now = new Date();
@@ -33,6 +34,7 @@ export default function MonthlyReportView() {
   });
   const [periods, setPeriods] = useState<ActivePeriod[]>([]);
   const [summary, setSummary] = useState<MonthlySummary | null>(null);
+  const [periodSummaries, setPeriodSummaries] = useState<Record<string, MonthlySummary>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,6 +87,55 @@ export default function MonthlyReportView() {
     })();
     return () => { cancelled = true; };
   }, [selectedAccountId]);
+
+  // Savings accumulation (RF-02..RF-05): one summary per active period is
+  // cached so the card can sum only the positive months up to the selected
+  // period — no refetch on period switches, only on account/periods changes.
+  // A failing fetch leaves the cache empty (the card falls back to the
+  // account's initial savings).
+  useEffect(() => {
+    if (selectedAccountId === null || periods.length === 0) {
+      setPeriodSummaries({});
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const summaries = await Promise.all(
+          periods.map((p) => getMonthlySummary(p.year, p.month, selectedAccountId))
+        );
+        if (cancelled) return;
+        const byPeriod: Record<string, MonthlySummary> = {};
+        periods.forEach((p, index) => {
+          byPeriod[`${p.year}-${p.month}`] = summaries[index];
+        });
+        setPeriodSummaries(byPeriod);
+      } catch {
+        if (!cancelled) setPeriodSummaries({});
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [periods, selectedAccountId]);
+
+  const initialSavings = selectedAccount?.accumulated_base_balance ?? 0;
+
+  // Accumulated savings up to the selected period inclusive: the initial
+  // savings plus every month whose available money is strictly positive.
+  // Months at or below zero neither add nor subtract (RF-03).
+  const accumulatedSavings = useMemo(() => {
+    return periods.reduce((total, p) => {
+      const isUntilSelected =
+        p.year < period.year || (p.year === period.year && p.month <= period.month);
+      if (!isUntilSelected) return total;
+      const net = periodSummaries[`${p.year}-${p.month}`]?.net_available ?? 0;
+      return net > 0 ? total + net : total;
+    }, initialSavings);
+  }, [periods, periodSummaries, period, initialSavings]);
+
+  const monthContribution = useMemo(() => {
+    const net = periodSummaries[`${period.year}-${period.month}`]?.net_available ?? 0;
+    return net > 0 ? net : 0;
+  }, [periodSummaries, period]);
 
   const handlePeriodChange = useCallback((year: number, month: number) => {
     setPeriod((prev) => {
@@ -204,7 +255,12 @@ export default function MonthlyReportView() {
           <div className="bg-white rounded-lg shadow p-6 text-center text-red-600">{error}</div>
         ) : summary ? (
           <>
-            <SummaryCards summary={summary} />
+            <SummaryCards
+              summary={summary}
+              accumulatedSavings={accumulatedSavings}
+              monthContribution={monthContribution}
+              initialSavings={initialSavings}
+            />
 
             <GlobalLimitCard
               key={summary.global_limit?.id ?? 'no-global-limit'}
