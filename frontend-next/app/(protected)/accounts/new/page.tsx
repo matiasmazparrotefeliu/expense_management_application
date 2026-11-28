@@ -12,9 +12,11 @@ import { ROUTES } from '@/utils/constants';
  */
 export default function NewAccountPage() {
   const router = useRouter();
-  const { loading, addAccount } = useData();
+  const { loading, accounts, addAccount } = useData();
 
   const goBack = () => router.push(ROUTES.DASHBOARD);
+  // Suggested initial savings: the current total across the user's accounts.
+  const defaultAccumulatedBalance = accounts.reduce((total, account) => total + account.balance, 0);
 
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center bg-gray-50">Cargando...</div>;
@@ -26,7 +28,12 @@ export default function NewAccountPage() {
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-2xl font-bold text-gray-900">Nueva cuenta</h1>
         </div>
-        <NewAccountForm onAddAccount={addAccount} onConfirm={goBack} onCancel={goBack} />
+        <NewAccountForm
+          onAddAccount={addAccount}
+          onConfirm={goBack}
+          onCancel={goBack}
+          defaultAccumulatedBalance={defaultAccumulatedBalance}
+        />
       </div>
     </div>
   );
