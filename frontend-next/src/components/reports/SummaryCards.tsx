@@ -1,6 +1,8 @@
 import { memo } from 'react';
 import type { MonthlySummary } from '@/types/budget';
+import type { DollarQuote } from '@/types/dollar';
 import { formatCurrency, formatPercentage } from '@/utils/formatters';
+import { DollarRateReference } from '@/components/common/DollarRate';
 import { BudgetProgressBar } from './BudgetProgressBar';
 
 interface SummaryCardsProps {
@@ -11,6 +13,10 @@ interface SummaryCardsProps {
   monthContribution?: number;
   /** The account's configured initial savings. */
   initialSavings?: number;
+  /** USD equivalent of the accumulated savings (ARS accounts only, RF-02). */
+  usdEquivalent?: number | null;
+  /** Quote applied to `usdEquivalent`, shown as its reference (RF-04). */
+  usdQuote?: DollarQuote | null;
 }
 
 /** KPI panel (RF-02): salary income, total consumption (expense + transfer),
@@ -25,6 +31,8 @@ export const SummaryCards = memo(function SummaryCards({
   accumulatedSavings = 0,
   monthContribution = 0,
   initialSavings = 0,
+  usdEquivalent = null,
+  usdQuote = null,
 }: SummaryCardsProps) {
   const otherIncome = summary.total_income - summary.total_salary;
   const inDeficit = summary.net_available < 0;
@@ -77,6 +85,14 @@ export const SummaryCards = memo(function SummaryCards({
           >
             {formatCurrency(accumulatedSavings, summary.currency)}
           </p>
+          {usdEquivalent !== null && (
+            <>
+              <p data-testid="accumulated-usd" className="mt-1 text-sm text-gray-500">
+                ≈ {formatCurrency(usdEquivalent, 'USD')}
+              </p>
+              {usdQuote && <DollarRateReference quote={usdQuote} />}
+            </>
+          )}
           <p className="mt-1 text-xs text-gray-500">
             Ahorro inicial: {formatCurrency(initialSavings, summary.currency)} · Aporte del mes:{' '}
             +{formatCurrency(monthContribution, summary.currency)}
