@@ -32,6 +32,13 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/api/operationsApi', () => api);
 
+// Dollar quotes are an external API: mocked so the suite never hits the network.
+const exchangeApi = vi.hoisted(() => ({
+  getDollarQuotes: vi.fn(),
+}));
+
+vi.mock('@/api/exchangeApi', () => exchangeApi);
+
 async function renderDashboard() {
   return render(
     <DataProvider>
@@ -44,6 +51,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   routerMock.push.mockReset();
   setupDefaultMocks(api);
+  exchangeApi.getDollarQuotes.mockResolvedValue([
+    { casa: 'oficial', nombre: 'Oficial', venta: 1000, fechaActualizacion: '2026-11-01T10:00:00.000-03:00' },
+  ]);
 });
 
 describe('Dashboard (operations panel)', () => {
@@ -73,6 +83,21 @@ describe('Dashboard (operations panel)', () => {
     expect(screen.getByText('Alimentos')).toBeInTheDocument();
     expect(screen.getByText('Mercado')).toBeInTheDocument();
     expect(screen.getByText('Empresa')).toBeInTheDocument();
+  });
+
+  it('shows the USD equivalent of an ARS account balance', async () => {
+    api.getAccounts.mockResolvedValue(mockAccounts);
+    api.getOperations.mockResolvedValue(mockOperations);
+
+    await renderDashboard();
+
+    // The first account is USD: no conversion.
+    await screen.findByText('Balance total de ahorros');
+    expect(screen.queryByTestId('balance-usd')).not.toBeInTheDocument();
+
+    // The ARS account shows 50.000 / 1000 = 50 USD.
+    fireEvent.change(screen.getByLabelText('Cuenta'), { target: { value: '2' } });
+    expect(await screen.findByTestId('balance-usd')).toHaveTextContent(/50,00/);
   });
 
   it('shows an empty state when the user has no accounts', async () => {

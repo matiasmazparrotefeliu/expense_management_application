@@ -36,6 +36,13 @@ const operationsApi = vi.hoisted(() => ({
 
 vi.mock('@/api/operationsApi', () => operationsApi);
 
+// Dollar quotes are an external API: mocked so the suite never hits the network.
+const exchangeApi = vi.hoisted(() => ({
+  getDollarQuotes: vi.fn(),
+}));
+
+vi.mock('@/api/exchangeApi', () => exchangeApi);
+
 const CURRENT = { year: new Date().getFullYear(), month: new Date().getMonth() + 1 };
 // Same-year previous month: in January wrap to December so the fixture always
 // has a second selectable month within the current year (no flaky month).
@@ -53,6 +60,18 @@ const accounts = [
   { id: 1, name: 'Home', currency: 'USD', balance: 999, bank: 'Test Bank', is_active: true },
   { id: 2, name: 'Ahorro ARS', currency: 'ARS', balance: 5000, bank: 'Otra Bank', is_active: true },
 ];
+
+// ARS account reused by the USD-conversion tests (initial savings only, so the
+// expected USD equivalent is deterministic).
+const arsAccount = {
+  id: 2,
+  name: 'Ahorro ARS',
+  currency: 'ARS',
+  balance: 0,
+  bank: 'Banco',
+  accumulated_base_balance: 120000,
+  is_active: true,
+};
 
 const summary: MonthlySummary = {
   account_id: 1,
@@ -100,6 +119,10 @@ beforeEach(() => {
   operationsApi.getCategories.mockResolvedValue([]);
   operationsApi.getOperations.mockResolvedValue([]);
   operationsApi.getActivePeriods.mockResolvedValue(periods);
+  exchangeApi.getDollarQuotes.mockResolvedValue([
+    { casa: 'oficial', nombre: 'Oficial', venta: 1000, fechaActualizacion: '2026-11-01T10:00:00.000-03:00' },
+    { casa: 'blue', nombre: 'Blue', venta: 1200, fechaActualizacion: '2026-11-01T10:00:00.000-03:00' },
+  ]);
 });
 
 describe('MonthlyReportView (resumen mensual)', () => {
@@ -111,6 +134,8 @@ describe('MonthlyReportView (resumen mensual)', () => {
     expect(screen.getByTestId('net-available')).toHaveTextContent(/600,00/);
     // Non-salary income is informational only.
     expect(screen.getByText(/Otros ingresos/)).toBeInTheDocument();
+    // USD accounts show no conversion.
+    expect(screen.queryByTestId('accumulated-usd')).not.toBeInTheDocument();
 
     // Global limit configured: usage + exact inputs count.
     expect(screen.getByText(/400,00 gastados de 500,00/)).toBeInTheDocument();
@@ -333,5 +358,38 @@ describe('MonthlyReportView (resumen mensual)', () => {
     openReport();
 
     expect(await screen.findByTestId('accumulated-balance')).toHaveTextContent(/0,00/);
+  });
+
+  it('converts the accumulated savings to USD for ARS accounts and recalculates on rate change', async () => {
+    operationsApi.getActivePeriods.mockResolvedValue([]);
+    operationsApi.getAccounts.mockResolvedValue([arsAccount]);
+    api.getMonthlySummary.mockResolvedValue({ ...summary, account_id: 2, currency: 'ARS' });
+
+    openReport();
+
+    // 120.000 ARS at the Oficial rate (venta 1000).
+    expect(await screen.findByTestId('accumulated-usd')).toHaveTextContent(/120,00/);
+    expect(screen.getByTestId('accumulated-balance')).toHaveTextContent(/120\.000,00/);
+
+    // Blue (venta 1200) recalculates immediately: 120.000 / 1200 = 100.
+    fireEvent.change(screen.getByLabelText('Tipo de dólar'), { target: { value: 'blue' } });
+    await waitFor(() => {
+      expect(screen.getByTestId('accumulated-usd')).toHaveTextContent(/100,00/);
+    });
+  });
+
+  it('keeps the ARS amounts visible when the quotes service fails', async () => {
+    operationsApi.getActivePeriods.mockResolvedValue([]);
+    operationsApi.getAccounts.mockResolvedValue([arsAccount]);
+    api.getMonthlySummary.mockResolvedValue({ ...summary, account_id: 2, currency: 'ARS' });
+    exchangeApi.getDollarQuotes.mockRejectedValue(new Error('down'));
+
+    openReport();
+
+    expect(await screen.findByTestId('dollar-rate-error')).toHaveTextContent(
+      /Cotización no disponible temporalmente/
+    );
+    expect(screen.getByTestId('accumulated-balance')).toHaveTextContent(/120\.000,00/);
+    expect(screen.queryByTestId('accumulated-usd')).not.toBeInTheDocument();
   });
 });
