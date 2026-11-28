@@ -8,8 +8,11 @@ import type { MonthlySummary } from '@/types/budget';
 import type { ActivePeriod } from '@/types/operation';
 import { backendDetail } from '@/utils/apiErrors';
 import { Button } from '@/components/common/Button/Button';
+import { DollarRateSelector, DollarRateUnavailable } from '@/components/common/DollarRate';
 import { AccountSelectField } from '@/components/dashboard/AccountSelectField';
 import { useData } from '@/features/data/DataProvider';
+import { useDollarQuote } from '@/hooks/useDollarQuote';
+import { toUsd } from '@/utils/dollar';
 import { PeriodSelector } from '@/components/reports/PeriodSelector';
 import { SummaryCards } from '@/components/reports/SummaryCards';
 import { GlobalLimitCard } from '@/components/reports/GlobalLimitCard';
@@ -37,6 +40,9 @@ export default function MonthlyReportView() {
   const [periodSummaries, setPeriodSummaries] = useState<Record<string, MonthlySummary>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const isArs = summary?.currency === 'ARS';
+  const { quotes, selectedRateType, selectedQuote, setSelectedRateType, error: dollarError } =
+    useDollarQuote(isArs);
 
   const loadSummary = useCallback(async (
     selectedYear: number,
@@ -136,6 +142,14 @@ export default function MonthlyReportView() {
     const net = periodSummaries[`${period.year}-${period.month}`]?.net_available ?? 0;
     return net > 0 ? net : 0;
   }, [periodSummaries, period]);
+
+  // USD equivalent of the accumulated savings (RF-02): ARS accounts only and
+  // zero for non-positive amounts, divided by the selected quote's selling
+  // value. Recomputes on account, period or quote change.
+  const usdEquivalent = useMemo(() => {
+    if (!isArs || !selectedQuote) return null;
+    return toUsd(accumulatedSavings, selectedQuote);
+  }, [isArs, selectedQuote, accumulatedSavings]);
 
   const handlePeriodChange = useCallback((year: number, month: number) => {
     setPeriod((prev) => {
@@ -248,6 +262,19 @@ export default function MonthlyReportView() {
               />
             </div>
             <PeriodSelector period={period} periods={periods} onPeriodChange={handlePeriodChange} />
+            {isArs && (
+              <div className="lg:ml-auto">
+                {dollarError ? (
+                  <DollarRateUnavailable />
+                ) : (
+                  <DollarRateSelector
+                    quotes={quotes}
+                    value={selectedRateType}
+                    onChange={setSelectedRateType}
+                  />
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -260,6 +287,8 @@ export default function MonthlyReportView() {
               accumulatedSavings={accumulatedSavings}
               monthContribution={monthContribution}
               initialSavings={initialSavings}
+              usdEquivalent={usdEquivalent}
+              usdQuote={selectedQuote}
             />
 
             <GlobalLimitCard
