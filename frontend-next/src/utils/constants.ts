@@ -32,6 +32,7 @@ export const API_ENDPOINTS = {
   OPERATIONS_FROM_TEXT: '/operations/from-text',
   OPERATIONS_BY_ID: '/operations',
   OPERATIONS_ACTIVE_PERIODS: '/operations/active-periods',
+  ACCOUNTS_BY_ID: '/accounts',
   CATEGORIES: '/categories/',
   BUDGETS_SUMMARY: '/budgets/summary',
   BUDGETS: '/budgets/',
