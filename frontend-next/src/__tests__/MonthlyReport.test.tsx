@@ -122,7 +122,7 @@ describe('MonthlyReportView (resumen mensual)', () => {
     expect(screen.getByLabelText('Límite de Viajes (opcional)')).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(api.getMonthlySummary).toHaveBeenLastCalledWith(CURRENT.year, CURRENT.month, 1);
+      expect(api.getMonthlySummary).toHaveBeenCalledWith(CURRENT.year, CURRENT.month, 1);
     });
     expect(operationsApi.getActivePeriods).toHaveBeenCalledWith(1);
   });
@@ -145,7 +145,7 @@ describe('MonthlyReportView (resumen mensual)', () => {
     fireEvent.change(screen.getByLabelText('Cuenta'), { target: { value: '2' } });
 
     await waitFor(() => {
-      expect(api.getMonthlySummary).toHaveBeenLastCalledWith(CURRENT.year, CURRENT.month, 2);
+      expect(api.getMonthlySummary).toHaveBeenCalledWith(CURRENT.year, CURRENT.month, 2);
     });
     expect(operationsApi.getActivePeriods).toHaveBeenLastCalledWith(2);
   });
@@ -263,5 +263,75 @@ describe('MonthlyReportView (resumen mensual)', () => {
     expect(await screen.findByTestId('deficit-warning')).toHaveTextContent(
       /gastando más de lo que ingresas/
     );
+  });
+
+  it('accumulates only positive monthly availability up to the selected period', async () => {
+    // Newest-first active periods; the view falls back to the most recent one.
+    const months = [
+      { year: 2026, month: 3 },
+      { year: 2026, month: 2 },
+      { year: 2026, month: 1 },
+    ];
+    operationsApi.getActivePeriods.mockResolvedValue(months);
+    operationsApi.getAccounts.mockResolvedValue([
+      {
+        id: 1,
+        name: 'Ahorro',
+        currency: 'ARS',
+        balance: 0,
+        bank: 'Banco',
+        accumulated_base_balance: 500000,
+        is_active: true,
+      },
+    ]);
+    const monthlyNet: Record<string, number> = {
+      '2026-1': 1200000,
+      '2026-2': -919185.34,
+      '2026-3': 300000,
+    };
+    api.getMonthlySummary.mockImplementation((year: number, month: number) =>
+      Promise.resolve({
+        ...summary,
+        currency: 'ARS',
+        year,
+        month,
+        net_available: monthlyNet[`${year}-${month}`] ?? 0,
+      })
+    );
+
+    openReport();
+
+    // March: 500.000 initial + 1.200.000 (Jan) + 0 (Feb deficit) + 300.000.
+    expect(await screen.findByTestId('accumulated-balance')).toHaveTextContent(/2\.000\.000,00/);
+    expect(screen.getByText(/Aporte del mes:/)).toHaveTextContent(
+      /Aporte del mes:\s*\+\s*\$\s*300\.000,00/
+    );
+
+    // February is a deficit month: it neither adds nor subtracts and its
+    // contribution is 0.
+    fireEvent.change(screen.getByLabelText('Mes'), { target: { value: '2' } });
+    await waitFor(() => {
+      expect(screen.getByTestId('accumulated-balance')).toHaveTextContent(/1\.700\.000,00/);
+    });
+    expect(screen.getByText(/Aporte del mes:/)).toHaveTextContent(
+      /Aporte del mes:\s*\+\s*\$\s*0,00/
+    );
+
+    // January is the first positive month: its full availability is the aporte.
+    fireEvent.change(screen.getByLabelText('Mes'), { target: { value: '1' } });
+    await waitFor(() => {
+      expect(screen.getByText(/Aporte del mes:/)).toHaveTextContent(
+        /Aporte del mes:\s*\+\s*\$\s*1\.200\.000,00/
+      );
+    });
+    expect(screen.getByTestId('accumulated-balance')).toHaveTextContent(/1\.700\.000,00/);
+  });
+
+  it('shows 0 accumulated savings when there are no movements and no initial savings', async () => {
+    operationsApi.getActivePeriods.mockResolvedValue([]);
+
+    openReport();
+
+    expect(await screen.findByTestId('accumulated-balance')).toHaveTextContent(/0,00/);
   });
 });

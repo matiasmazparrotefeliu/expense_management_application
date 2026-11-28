@@ -74,12 +74,26 @@ describe('NewAccountPage', () => {
         currency: 'ARS',
         balance: 500,
         bank: 'Banco Galicia',
+        // Preloaded with the sum of the existing accounts' balances (1200.5).
+        accumulated_base_balance: 1200.5,
       });
     });
 
     await waitFor(() => {
       expect(routerMock.push).toHaveBeenCalledWith('/');
     });
+  });
+
+  it('preloads the initial savings with the sum of the accounts balances', async () => {
+    api.getAccounts.mockResolvedValue([
+      { id: 1, name: 'Cash ARS', currency: 'ARS', balance: 100, bank: 'BBVA', is_active: true },
+      { id: 2, name: 'Ahorro ARS', currency: 'ARS', balance: 250, bank: 'Galicia', is_active: true },
+    ]);
+    api.getOperations.mockResolvedValue([]);
+
+    await openAccountPage();
+
+    expect(await screen.findByLabelText('Balance acumulado base (opcional)')).toHaveValue(350);
   });
 
   it('shows a warning when creating an account with an existing name', async () => {
