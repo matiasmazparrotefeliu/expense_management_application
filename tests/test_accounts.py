@@ -15,8 +15,63 @@ def test_create_account_valid_payload_returns_201(client, auth_headers, account_
     assert account["currency"] == "USD"
     assert account["balance"] == 1250.5
     assert account["bank"] == "Banco Nación"
+    assert account["accumulated_base_balance"] == 0
     assert account["is_active"] is True
     assert account["id"] > 0
+
+
+def test_create_account_with_base_balance_and_update_it(client, auth_headers, account_payload):
+    """The accumulated base balance is set at creation and editable afterwards
+    through `PUT /accounts/{id}` (`AccountUpdate`)."""
+    headers = auth_headers()
+    created = client.post(
+        "/accounts/new",
+        json=account_payload(accumulated_base_balance=3565459.95),
+        headers=headers,
+    )
+    assert created.status_code == 201
+    assert created.json()["accumulated_base_balance"] == 3565459.95
+
+    updated = client.put("/accounts/1", json={"accumulated_base_balance": 3600000}, headers=headers)
+
+    assert updated.status_code == 200
+    assert updated.json()["accumulated_base_balance"] == 3600000.0
+    assert updated.json()["balance"] == 400.0
+
+
+@pytest.mark.parametrize(
+    "payload,use_update",
+    [
+        pytest.param({"accumulated_base_balance": -1}, False, id="create-negative-base-balance"),
+        pytest.param({"accumulated_base_balance": -0.01}, False, id="create-fractional-negative"),
+        pytest.param({"accumulated_base_balance": -0.01}, True, id="update-negative-base-balance"),
+    ],
+)
+def test_accumulated_base_balance_rejects_negative(client, auth_headers, account_payload, payload, use_update):
+    headers = auth_headers()
+    if use_update:
+        client.post("/accounts/new", json=account_payload(), headers=headers)
+        response = client.put("/accounts/1", json=payload, headers=headers)
+    else:
+        response = client.post("/accounts/new", json=account_payload(**payload), headers=headers)
+
+    assert response.status_code == 422
+
+
+def test_update_account_unknown_or_foreign_returns_404(client, auth_headers, account_payload):
+    """Foreign ids cannot be found by the owner-scoped query, so both unknown
+    and foreign targets share the 404 (mirrors the operation-delete scoping)."""
+    headers = auth_headers()
+    client.post("/accounts/new", json=account_payload(), headers=headers)
+    other = auth_headers(name="another_user", email="another@example.com")
+    foreign = client.post("/accounts/new", json=account_payload(), headers=other)
+    assert foreign.status_code == 201
+
+    foreign_update = client.put("/accounts/2", json={"accumulated_base_balance": 10}, headers=headers)
+    unknown_update = client.put("/accounts/999", json={"accumulated_base_balance": 10}, headers=headers)
+
+    assert foreign_update.status_code == 404
+    assert unknown_update.status_code == 404
 
 
 @pytest.mark.parametrize(

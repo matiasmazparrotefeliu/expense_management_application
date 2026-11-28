@@ -13,6 +13,7 @@ class AccountCreate(BaseModel):
     currency: str
     balance: float = Field(gt=0)
     bank: str
+    accumulated_base_balance: float = Field(default=0, ge=0)
 
     @field_validator("currency")
     @classmethod
@@ -32,6 +33,14 @@ class AccountCreate(BaseModel):
     def to_dict(self):
         return self.dict()
 
+class AccountUpdate(BaseModel):
+    """Account edit payload: only the accumulated base balance is editable
+    through the API (the identity, currency and bank of an account are
+    immutable)."""
+
+    accumulated_base_balance: float = Field(ge=0)
+
+
 class AccountResponse(BaseModel):
     """Account read model."""
 
@@ -40,6 +49,7 @@ class AccountResponse(BaseModel):
     currency: str
     balance: float
     bank: str
+    accumulated_base_balance: float
     is_active: bool
 
     class Config:

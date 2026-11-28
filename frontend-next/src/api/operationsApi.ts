@@ -18,6 +18,13 @@ export const createAccount = async (data: import('../types/auth').CreateAccountP
   return response.data;
 };
 
+export const updateAccountBaseBalance = async (id: number, accumulatedBaseBalance: number): Promise<Account> => {
+  const response = await apiClient.put<Account>(`${API_ENDPOINTS.ACCOUNTS_BY_ID}/${id}`, {
+    accumulated_base_balance: accumulatedBaseBalance,
+  });
+  return response.data;
+};
+
 export const getCategories = async (): Promise<Category[]> => {
   const response = await apiClient.get<Category[]>(API_ENDPOINTS.CATEGORIES);
   return response.data;

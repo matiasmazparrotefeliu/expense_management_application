@@ -12,6 +12,7 @@ export interface Account {
   currency: string;
   balance: number;
   bank: string;
+  accumulated_base_balance: number;
   is_active: boolean;
 }
 
@@ -40,6 +41,7 @@ export interface CreateAccountPayload {
   currency: string;
   balance: number;
   bank: string;
+  accumulated_base_balance: number;
 }
 
 export interface AuthState {

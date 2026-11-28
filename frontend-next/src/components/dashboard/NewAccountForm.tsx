@@ -15,9 +15,16 @@ interface NewAccountFormProps {
   onConfirm: () => void;
   /** Called on cancel; the page navigates back to the dashboard. */
   onCancel: () => void;
+  /** Suggested initial savings (sum of the current accounts' balances); editable. */
+  defaultAccumulatedBalance?: number;
 }
 
-export function NewAccountForm({ onAddAccount, onConfirm, onCancel }: NewAccountFormProps) {
+export function NewAccountForm({
+  onAddAccount,
+  onConfirm,
+  onCancel,
+  defaultAccumulatedBalance = 0,
+}: NewAccountFormProps) {
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
 
@@ -28,7 +35,13 @@ export function NewAccountForm({ onAddAccount, onConfirm, onCancel }: NewAccount
     reset,
   } = useForm<CreateAccountFormData>({
     resolver: zodResolver(createAccountSchema),
-    defaultValues: { name: '', currency: CURRENCIES[0], balance: 0, bank: '' },
+    defaultValues: {
+      name: '',
+      currency: CURRENCIES[0],
+      balance: 0,
+      bank: '',
+      accumulated_base_balance: defaultAccumulatedBalance,
+    },
   });
 
   const onAccountSubmit = useCallback(
@@ -108,6 +121,15 @@ export function NewAccountForm({ onAddAccount, onConfirm, onCancel }: NewAccount
             error={errors.bank?.message}
             placeholder="Ej: Banco Nación, Mercado Pago"
             autoComplete="off"
+          />
+          <Input
+            label="Balance acumulado base (opcional)"
+            type="number"
+            {...register('accumulated_base_balance')}
+            error={errors.accumulated_base_balance?.message}
+            placeholder="0.00"
+            step="0.01"
+            min="0"
           />
         </div>
         <div className="flex items-center justify-end gap-2 mt-4">

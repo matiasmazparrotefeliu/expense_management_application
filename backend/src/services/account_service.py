@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 from fastapi.responses import JSONResponse
 
 from ..models import Account
-from ..schemas import AccountCreate
+from ..schemas import AccountCreate, AccountUpdate
 
 class AccountService():
     """Wraps the `Account` queries and mutations exposed through `AccountRoutes`.
@@ -22,6 +22,23 @@ class AccountService():
         accounts_dict = [account.to_dict() for account in accounts]
         return JSONResponse(content=accounts_dict, status_code=status.HTTP_200_OK)
 
+    def update_base_balance(self, user_id: int, account_id: int, account_update: AccountUpdate):
+        """Update the accumulated base balance of one of the caller's accounts.
+        Foreign or unknown ids are both a 404 (mirrors the operation-delete
+        scoping)."""
+        account = self.db.query(Account).filter(
+            Account.id == account_id, Account.user_id == user_id
+        ).first()
+        if account is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Account not found",
+            )
+        account.accumulated_base_balance = account_update.accumulated_base_balance
+        self.db.commit()
+        self.db.refresh(account)
+        return JSONResponse(content=account.to_dict(), status_code=status.HTTP_200_OK)
+
     def create_new(self, user_id: int, account: AccountCreate):
         """Create a new account for the caller seeded with the client-supplied
         `balance` (> 0, validated by the schema) and `bank` entity. Fails with 400
@@ -32,6 +49,7 @@ class AccountService():
             currency=account.currency,
             balance=account.balance,
             bank=account.bank,
+            accumulated_base_balance=account.accumulated_base_balance,
             user_id=user_id,
         )
         self.db.add(new_account)

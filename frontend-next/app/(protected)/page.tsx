@@ -16,7 +16,7 @@ import { ROUTES } from '@/utils/constants';
  */
 export default function DashboardPage() {
   const { logout } = useAuth();
-  const { accounts, loading, operations, selectedAccountId, selectAccount } = useData();
+  const { accounts, loading, operations, selectedAccountId, selectAccount, editAccountBaseBalance } = useData();
   const router = useRouter();
 
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId) ?? null;
@@ -86,6 +86,7 @@ export default function DashboardPage() {
           accounts={accounts}
           loading={loading}
           selectedAccount={selectedAccount}
+          onEditBaseBalance={editAccountBaseBalance}
         />
 
         {accounts.length > 0 && (

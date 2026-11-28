@@ -5,21 +5,34 @@ import { BudgetProgressBar } from './BudgetProgressBar';
 
 interface SummaryCardsProps {
   summary: MonthlySummary;
+  /** Savings accumulated up to the selected period (initial + positive months). */
+  accumulatedSavings?: number;
+  /** This period's contribution: its net availability when positive, else 0. */
+  monthContribution?: number;
+  /** The account's configured initial savings. */
+  initialSavings?: number;
 }
 
 /** KPI panel (RF-02): salary income, total consumption (expense + transfer),
- * the star figure — the net remainder of the salary — and the salary
+ * the net remainder of the salary, the accumulated savings (initial savings +
+ * only the positive months up to the selected period) and the salary
  * consumption health bar. Non-salary income (banks interests, etc.) is shown
  * informational only: it does NOT grow the budget. Every amount is rendered in
  * the summary's currency: all aggregates belong to the selected account, which
  * snapshots its currency on every operation. */
-export const SummaryCards = memo(function SummaryCards({ summary }: SummaryCardsProps) {
+export const SummaryCards = memo(function SummaryCards({
+  summary,
+  accumulatedSavings = 0,
+  monthContribution = 0,
+  initialSavings = 0,
+}: SummaryCardsProps) {
   const otherIncome = summary.total_income - summary.total_salary;
   const inDeficit = summary.net_available < 0;
+  const accumulatedInNegative = accumulatedSavings < 0;
 
   return (
     <div className="bg-white rounded-lg shadow p-4 sm:p-6 mb-6">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
         <div>
           <p className="text-sm text-gray-500">Ingresos del mes (sueldo)</p>
           <p data-testid="total-salary" className="mt-1 text-2xl sm:text-3xl font-bold text-green-600">
@@ -53,6 +66,21 @@ export const SummaryCards = memo(function SummaryCards({ summary }: SummaryCards
           ) : (
             <p className="mt-1 text-xs text-gray-500">Sueldo − gastos del periodo</p>
           )}
+        </div>
+        <div>
+          <p className="text-sm text-gray-500">Ahorro acumulado</p>
+          <p
+            data-testid="accumulated-balance"
+            className={`mt-1 text-2xl sm:text-3xl font-bold ${
+              accumulatedInNegative ? 'text-red-600' : 'text-gray-900'
+            }`}
+          >
+            {formatCurrency(accumulatedSavings, summary.currency)}
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            Ahorro inicial: {formatCurrency(initialSavings, summary.currency)} · Aporte del mes:{' '}
+            +{formatCurrency(monthContribution, summary.currency)}
+          </p>
         </div>
       </div>
 
