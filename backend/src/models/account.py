@@ -20,6 +20,7 @@ class Account(Base):
     currency = Column(String(3), nullable=False)
     balance = Column(Numeric(14, 2), nullable=False, default=0, server_default="0")
     bank = Column(String(100), nullable=False)
+    accumulated_base_balance = Column(Numeric(12, 2), nullable=False, default=0, server_default="0")
     is_active = Column(Boolean, nullable=False, default=True, server_default="1")
     created_at = Column(DateTime, nullable=False, server_default=func.now())
     updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())
@@ -29,6 +30,7 @@ class Account(Base):
 
     __table_args__ = (
         CheckConstraint("balance >= 0", name="ck_accounts_balance_non_negative"),
+        CheckConstraint("accumulated_base_balance >= 0", name="ck_accounts_accumulated_base_non_negative"),
         CheckConstraint("length(currency) = 3", name="ck_accounts_currency_len3"),
         UniqueConstraint("user_id", "name", name="uq_accounts_user_name"),
     )
@@ -40,5 +42,6 @@ class Account(Base):
             "currency": self.currency,
             "balance": float(self.balance),
             "bank": self.bank,
+            "accumulated_base_balance": float(self.accumulated_base_balance),
             "is_active": self.is_active,
         }
