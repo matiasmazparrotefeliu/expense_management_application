@@ -6,6 +6,10 @@ export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-AR');
 }
 
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
 export function formatNumber(amount: number): string {
   return new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
 }
