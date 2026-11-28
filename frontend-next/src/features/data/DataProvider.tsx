@@ -14,6 +14,7 @@ import {
   getCategories,
   getOperations,
   createAccount,
+  updateAccountBaseBalance,
   createOperation,
   updateOperation,
   deleteOperation,
@@ -41,6 +42,7 @@ interface DataContextType {
   fetchOperations: () => Promise<void>;
   refreshAll: () => Promise<void>;
   addAccount: (data: CreateAccountPayload) => Promise<Account>;
+  editAccountBaseBalance: (id: number, accumulatedBaseBalance: number) => Promise<void>;
   addOperation: (data: CreateOperationPayload) => Promise<Operation>;
   editOperation: (id: number, data: Partial<CreateOperationPayload>) => Promise<void>;
   removeOperation: (id: number) => Promise<void>;
@@ -121,6 +123,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return created;
   }, [fetchAccounts, fetchOperations]);
 
+  const editAccountBaseBalance = useCallback(async (id: number, accumulatedBaseBalance: number) => {
+    await updateAccountBaseBalance(id, accumulatedBaseBalance);
+    // Reload the accounts: the accumulated base balance changed.
+    await fetchAccounts();
+  }, [fetchAccounts]);
+
   const addOperation = useCallback(async (data: CreateOperationPayload) => {
     const created = await createOperation(data);
     setOperations((prev) => [created, ...prev]);
@@ -155,6 +163,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       fetchOperations,
       refreshAll,
       addAccount,
+      editAccountBaseBalance,
       addOperation,
       editOperation,
       removeOperation,
@@ -171,6 +180,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       fetchOperations,
       refreshAll,
       addAccount,
+      editAccountBaseBalance,
       addOperation,
       editOperation,
       removeOperation,
