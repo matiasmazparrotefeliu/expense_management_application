@@ -9,6 +9,10 @@ export const createAccountSchema = z.object({
   currency: z.enum(currencyEnum, { errorMap: () => ({ message: 'Moneda no soportada' }) }),
   balance: z.coerce.number().gt(0, 'El balance inicial debe ser mayor a 0'),
   bank: z.string().min(1, 'La entidad bancaria es obligatoria'),
+  accumulated_base_balance: z.coerce
+    .number()
+    .min(0, 'No puede ser negativo')
+    .default(0),
 });
 
 export type CreateAccountFormData = z.infer<typeof createAccountSchema>;
