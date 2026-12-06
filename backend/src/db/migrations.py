@@ -98,8 +98,10 @@ class MigrationRunner:
         """Run `upgrade head`, recovering an orphaned `alembic_version` row.
 
         When the recorded revision no longer exists in `alembic/versions/`,
-        `command.stamp("head")` restores the startup; missing tables and columns
-        are regenerated afterwards by the model drift sync."""
+        `command.stamp(..., purge=True)` clears the stale rows and marks `head`:
+        a plain stamp re-resolves the recorded revision and raises the same
+        "Can't locate revision" error (as seen on Render prod). Missing tables
+        and columns are regenerated afterwards by the model drift sync."""
         try:
             command.upgrade(config, "head")
         except CommandError as exc:
@@ -107,10 +109,11 @@ class MigrationRunner:
                 raise
             print(
                 "WARNING: alembic_version points to a revision that no longer exists; "
-                "stamping head so the schema sync can restore the missing pieces.",
+                "purging the version table and stamping head so the schema sync can "
+                "restore the missing pieces.",
                 file=sys.stderr,
             )
-            command.stamp(config, "head")
+            command.stamp(config, "head", purge=True)
 
     def _sync_from_models(self, config: Config) -> None:
         """Generate and apply an automatic revision when models drift from the DB."""
