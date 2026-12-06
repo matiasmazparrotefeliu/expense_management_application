@@ -1,13 +1,12 @@
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from src.db.config import Base, engine
-from src.models import User, Account, Operation, Category, BudgetLimit
+from src.db.migrations import MigrationRunner
 from src.api import UserRoutes, AccountRoutes, CategoryRoutes, OperationRoutes, BudgetRoutes
 from src.auth.middleware import LoadUserData
 
 app = FastAPI()
-Base.metadata.create_all(bind=engine)
+MigrationRunner().sync_schema()
 
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
