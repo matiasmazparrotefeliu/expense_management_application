@@ -2,7 +2,8 @@ import os
 
 import uvicorn
 
-from src.db.config import Base, engine, SessionLocal
+from src.db.config import SessionLocal
+from src.db.migrations import MigrationRunner
 from src.models import Category
 from src.enums import OperationType
 
@@ -78,7 +79,6 @@ DEFAULT_CATEGORIES = [
 
 
 def seed_categories():
-    Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         if db.query(Category).count() == 0:
@@ -100,6 +100,7 @@ def seed_categories():
 
 
 def main():
+    MigrationRunner().sync_schema()
     seed_categories()
     reload_app = os.getenv("APP_RELOAD", "").lower() in ("1", "true", "yes")
     uvicorn.run(

@@ -5,8 +5,9 @@ The app from `backend/main.py` is imported directly and driven through
 repo-root test database (`expense_app_test.db`) and never touch the development
 database (`expense_app.db`). `DB_URL` is forced to the absolute test path before
 the import because the dev `.env` sets a development URL. The test file is
-deleted at the start of every session so `create_all` always runs against a
-fresh schema (SQLite never migrates). Per-test isolation truncates the test
+deleted at the start of every session so the app's startup schema sync
+(`MigrationRunner.sync_schema`) always builds a fresh schema from the Alembic
+migrations. Per-test isolation truncates the test
 file with a direct `sqlite3` connection (in foreign-key order); categories are
 left untouched and seeded lazily by the `category` fixture.
 """
