@@ -4,7 +4,39 @@ import os
 import jwt
 from pwdlib import PasswordHash
 
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key-change-me-in-production-0123456789abcdef")
+DEFAULT_SECRET_KEY = "dev-secret-key-change-me-in-production-0123456789abcdef"
+MIN_SECRET_KEY_LENGTH = 32
+
+
+def resolve_secret_key(app_env: str, configured_key: str | None) -> str:
+    """Resolve the JWT secret key for the current environment.
+
+    In production a missing, empty, default or too-short key is a hard error so the
+    app never starts with an insecure secret that could be forged offline. In
+    development the legacy default is kept so local/Docker dev runs unchanged.
+    """
+    if app_env == "prod":
+        if not (configured_key or "").strip():
+            raise RuntimeError(
+                "APP_ENV=prod requires a SECRET_KEY defined via environment."
+            )
+        if configured_key == DEFAULT_SECRET_KEY:
+            raise RuntimeError(
+                "APP_ENV=prod cannot use the default SECRET_KEY: define a strong secret."
+            )
+        if len(configured_key) < MIN_SECRET_KEY_LENGTH:
+            raise RuntimeError(
+                f"APP_ENV=prod requires a SECRET_KEY of at least "
+                f"{MIN_SECRET_KEY_LENGTH} characters."
+            )
+        return configured_key
+    return configured_key or DEFAULT_SECRET_KEY
+
+
+APP_ENV = os.getenv("APP_ENV", "dev").strip().lower()
+SECRET_KEY = resolve_secret_key(
+    APP_ENV, os.getenv("SECRET_KEY")
+)
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
