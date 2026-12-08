@@ -16,15 +16,15 @@ class UserRoutes:
     def create_new_user(user: UserCreate, db: Session = Depends(get_db)):
         user_service = User_Service(db)
         new_user = user_service.create_new(user)
-        print(f"User {user.name} was created successfully")
+        print("User created successfully")
         return new_user
     
     @staticmethod
     def login(user: UserLogin, db: Session = Depends(get_db)):
-        print({"user": user})
+        print("Login attempt received")
         user_service = User_Service(db)
         token, user_dict = user_service.login(user)
-        print(f"User {user.email} was found")
+        print("User logged in successfully")
         return JSONResponse(
             content={"access_token": token, "token_type": "bearer", "user": user_dict},
             status_code=status.HTTP_200_OK,

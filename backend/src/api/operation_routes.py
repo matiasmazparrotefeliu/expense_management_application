@@ -50,7 +50,7 @@ class OperationRoutes:
     def create_operation(operation: CreateOperation, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
         print({'operation_from_form_in_routes': operation.to_dict})
         print("--------------------REQUEST.STATE.USER-----------------")
-        print(user)
+        print(user['id'])
         operation_services = OperationService(db)
         new_operation = operation_services.create_new(user['id'], operation)
         print(f"New operation with concept '{operation.concept}' was created successfully")

@@ -28,7 +28,7 @@ class User_Service():
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Not valid password was pass")
         hashed_password = self.security.hash_password(user.password)
         new_user = User(name=user.name, email=user.email, password=hashed_password)
-        print({'new_user': new_user})
+        print("New user registered")
         self.db.add(new_user)
         try:
             self.db.commit()
@@ -60,7 +60,6 @@ class User_Service():
         verify_password = self.security.verify_passwords(user.password, user_.password)
         if not verify_password:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid credentials")
-        print("-----------------USER FOUND----------------------")
-        print(user_)
+        print("User credentials verified")
         token = self.security.create_access_token({"sub": str(user_.id)})
         return token, user_.to_dict()
